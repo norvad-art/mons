@@ -50,7 +50,8 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               title: title,
-              body: body + "\n\ncc @YOUR_USERNAME",
-              assignees: ["YOUR_USERNAME"]
+              body: body + "\n\ncc @norvad-art",
+              assignees: ["norvad-art"]
             });
+
 
