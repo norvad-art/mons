@@ -5,8 +5,8 @@ import requests
 PRODUCT_ID = "E470187-000"
 PRICE_GROUP = "00"
 TARGET_SIZE = "XS"
-TARGET_COLORS = {"38", "01", "07", "15"}  # Dark Brown, Off White, Gray, Red
-MAX_PRICE = 79.90                         # Set your target price in RM
+TARGET_COLORS = None  # Dark Brown, Off White, Gray, Red
+MAX_PRICE = 99.90                         # Set your target price in RM
 
 API_URL = f"https://uniqlo.com{PRODUCT_ID}/price-groups/{PRICE_GROUP}/l2s"
 
