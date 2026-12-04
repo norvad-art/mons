@@ -1,0 +1,37 @@
+name: Uniqlo XS Price Drop Alert
+
+on:
+  schedule:
+    - cron: '0 2 * * *'   # Daily at 10:00 AM MYT
+  workflow_dispatch:
+
+permissions:
+  contents: write         # Allows the workflow to commit the heartbeat file
+
+jobs:
+  check-price:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: pip install requests
+
+      - name: Keep Repo Active (Monthly Heartbeat)
+        if: github.event_name == 'schedule' && endsWith(github.event.schedule, '0 2 1 * *') || true
+        run: |
+          # Only commit on the 1st day of the month to avoid cluttering git history
+          if [ "$(date +%d)" = "01" ]; then
+            date -u > last_checked.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@https://github.com"
+            git add last_checked.txt
+            git commit -m "chore: keep workflow active" || exit 0
+            git push
+          fi
+
+      - name: Check Uniqlo XS Price & Stock
+        run: python check_uniqlo.py
