@@ -119,10 +119,10 @@ def check_variants():
 if __name__ == "__main__":
     deals = check_variants()
     if deals:
-        title = f"Price Drop: {PRODUCT_ID} (XS) under RM{MAX_PRICE:.2f}"
+        title = f"Price Drop: under RM{MAX_PRICE:.2f}"
         body = (
             f"### Price Drop Alert!\n\n"
-            f"The following variants are in stock at or below **RM{MAX_PRICE:.2f}**:\n\n"
+            f"The following variants are in stock at or below **{MAX_PRICE:.2f}**:\n\n"
             + "\n".join(deals)
         )
         print("\n=== DEAL FOUND ===")
