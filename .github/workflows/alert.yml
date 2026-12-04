@@ -1,4 +1,4 @@
-name: Monitor Price alert
+name: Uniqlo XS Price Drop Alert
 
 on:
   schedule:
@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write         # Allows the workflow to commit the heartbeat file
+  contents: write         # Keeps repo active with monthly heartbeat commit
+  issues: write           # Creates a GitHub Issue to trigger clean email alerts
 
 jobs:
   check-price:
@@ -21,17 +22,31 @@ jobs:
       - run: pip install requests
 
       - name: Keep Repo Active (Monthly Heartbeat)
-        if: github.event_name == 'schedule' && endsWith(github.event.schedule, '0 2 1 * *') || true
         run: |
-          # Only commit on the 1st day of the month to avoid cluttering git history
           if [ "$(date +%d)" = "01" ]; then
             date -u > last_checked.txt
             git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@https://github.com"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
             git add last_checked.txt
             git commit -m "chore: keep workflow active" || exit 0
             git push
           fi
 
-      - name: Check XS Price & Stock
+      - name: Price Monitor
+        id: monitor
         run: python check.py
+
+      - name: Open Price Drop Alert Issue
+        if: steps.monitor.outputs.deal_found == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: process.env.ISSUE_TITLE,
+              body: process.env.ISSUE_BODY
+            });
+        env:
+          ISSUE_TITLE: ${{ steps.monitor.outputs.issue_title }}
+          ISSUE_BODY: ${{ steps.monitor.outputs.issue_body }}
