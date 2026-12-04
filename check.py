@@ -106,7 +106,7 @@ def check_variants():
                 f"?colorDisplayCode={color_code}&sizeDisplayCode={size_code}"
             )
             matches.append(
-                f"- **{color_code} {color_name}** (XS): **RM{price_str}** (`{stock_status}`) — [Buy Direct]({direct_url})"
+                f"- **{color_code} {color_name}** (XS): **RM{price_str}** (`{stock_status}`) — [Link]({direct_url})"
             )
 
     if not summary_lines:
