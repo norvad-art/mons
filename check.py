@@ -12,16 +12,16 @@ TARGET_COLORS = None         # None = check ALL colors automatically
 PRICE_GROUP = "00"
 # ==========================================
 
-# Uniqlo MY uses separate /details and /l2s endpoints, or /details contains l2s directly
-DETAILS_URL = f"https://www.uniqlo.com/my/api/commerce/v5/en/products/{PRODUCT_ID}/price-groups/{PRICE_GROUP}/details"
-L2S_URL = f"https://www.uniqlo.com/my/api/commerce/v5/en/products/{PRODUCT_ID}/price-groups/{PRICE_GROUP}/l2s"
+API_URL = (
+    f"https://www.uniqlo.com/my/api/commerce/v5/en/products/{PRODUCT_ID}"
+    f"/price-groups/{PRICE_GROUP}/l2s"
+    f"?withPrices=true&withStocks=true&includePreviousPrice=false&withMemberPricing=true&httpFailure=true"
+)
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "application/json",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Referer": f"https://www.uniqlo.com/my/en/products/{PRODUCT_ID}/{PRICE_GROUP}",
-    "Origin": "https://www.uniqlo.com",
+    "Referer": f"https://www.uniqlo.com/my/en/products/{PRODUCT_ID}/",
 }
 
 def write_job_summary(lines):
@@ -36,27 +36,12 @@ def set_github_output(name, value):
         with open(output_path, "a", encoding="utf-8") as f:
             f.write(f"{name}<<EOF\n{value}\nEOF\n")
 
-def fetch_json(url):
-    resp = requests.get(url, headers=HEADERS, timeout=15)
-    print(f"GET {url} -> HTTP {resp.status_code}")
-    resp.raise_for_status()
-    return resp.json()
-
 def check_variants():
-    # Try /l2s first, fallback to /details if /l2s has empty result
-    data = fetch_json(L2S_URL)
-    result = data.get("result")
+    response = requests.get(API_URL, headers=HEADERS, timeout=15)
+    response.raise_for_status()
+    data = response.json()
 
-    if not result or not isinstance(result, dict) or not result.get("l2s"):
-        print("DEBUG — /l2s raw response:", json.dumps(data)[:1000])
-        data = fetch_json(DETAILS_URL)
-        result = data.get("result")
-
-    if not result or not isinstance(result, dict):
-        print("DEBUG — /details raw response:", json.dumps(data)[:1000])
-        write_job_summary(["N/A"])
-        return []
-
+    result = data.get("result", {})
     l2s = result.get("l2s", [])
     prices = result.get("prices", {})
     stocks = result.get("stocks", {})
@@ -93,21 +78,23 @@ def check_variants():
         price_str = f"{float(current_price):.2f}" if current_price is not None else "N/A"
         summary_lines.append(price_str)
 
-        print(f"Checked {color_code} {color_name} ({size_name}/{size_code}): RM{price_str} | {stock_status}")
+        print(f"Checked {color_code} {color_name} ({size_name} / {size_code}): RM{price_str} | {stock_status}")
 
         if in_stock and current_price is not None and float(current_price) <= MAX_PRICE:
-            direct_link = (
+            direct_url = (
                 f"https://www.uniqlo.com/my/en/products/{PRODUCT_ID}/{PRICE_GROUP}"
-                f"?colorDisplayCode={color_code}&sizeDisplayCode={TARGET_SIZE}"
+                f"?colorDisplayCode={color_code}&sizeDisplayCode={size_code}"
             )
             matches.append(
-                f"- **{color_code} {color_name}** (Size {size_name}): **RM{price_str}** (`{stock_status}`) — [Buy Direct]({direct_link})"
+                f"- **{color_code} {color_name}** (Size {size_name}): **RM{price_str}** (`{stock_status}`) — [Buy Direct]({direct_url})"
             )
 
     if not summary_lines:
-        print("DEBUG — Result keys:", list(result.keys()))
+        print("DEBUG — No items matched. Sample API keys:", list(result.keys()))
         if l2s:
             print("DEBUG — First l2 item:", json.dumps(l2s[0], indent=2))
+        else:
+            print("DEBUG — Raw response:", json.dumps(data, indent=2)[:1500])
         summary_lines.append("N/A")
 
     write_job_summary(summary_lines)
@@ -118,11 +105,11 @@ if __name__ == "__main__":
     if deals:
         deal_text = (
             f"### Uniqlo Price Drop Alert!\n\n"
-            f"The following variants for **{PRODUCT_ID}** (Size **XS / {TARGET_SIZE}**) are in stock at or below **RM{MAX_PRICE:.2f}**:\n\n"
+            f"The following variants for **{PRODUCT_ID}** (Size **{TARGET_SIZE}**) are in stock at or below **RM{MAX_PRICE:.2f}**:\n\n"
             + "\n".join(deals)
         )
         set_github_output("deal_found", "true")
-        set_github_output("deal_title", f"Uniqlo Price Drop: {PRODUCT_ID} (XS) under RM{MAX_PRICE:.2f}")
+        set_github_output("deal_title", f"Uniqlo Price Drop: {PRODUCT_ID} ({TARGET_SIZE}) under RM{MAX_PRICE:.2f}")
         set_github_output("deal_body", deal_text)
     else:
         set_github_output("deal_found", "false")
