@@ -119,10 +119,10 @@ def check_variants():
 if __name__ == "__main__":
     deals = check_variants()
     if deals:
-        title = f"Uniqlo Price Drop: {PRODUCT_ID} (XS) under RM{MAX_PRICE:.2f}"
+        title = f"Price Drop: {PRODUCT_ID} (XS) under RM{MAX_PRICE:.2f}"
         body = (
-            f"### Uniqlo Price Drop Alert!\n\n"
-            f"The following variants for **{PRODUCT_ID}** (Size **XS**) are in stock at or below **RM{MAX_PRICE:.2f}**:\n\n"
+            f"### Price Drop Alert!\n\n"
+            f"The following variants are in stock at or below **RM{MAX_PRICE:.2f}**:\n\n"
             + "\n".join(deals)
         )
         print("\n=== DEAL FOUND ===")
@@ -132,7 +132,7 @@ if __name__ == "__main__":
         set_github_output("deal_title", title)
         set_github_output("deal_body", body)
     else:
-        print("\nNo matching XS variants in stock under target price.")
+        print("\nNo matching variants in stock under target price.")
         set_github_output("deal_found", "false")
         set_github_output("deal_title", "")
         set_github_output("deal_body", "")
