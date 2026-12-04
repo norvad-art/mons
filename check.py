@@ -6,7 +6,7 @@ import requests
 # CONFIGURATION — EDIT THESE VALUES
 # ==========================================
 PRODUCT_ID = "E470187-000"   # Paste any Uniqlo MY product code from the URL
-MAX_PRICE = 999.00           # Set your target price in RM
+MAX_PRICE = 999.00           # Set your target price in RM (currently 999.00 for testing)
 TARGET_SIZE = "002"          # "002" = XS, "003" = S, "004" = M, "005" = L
 TARGET_COLORS = None         # None = check ALL colors automatically
 PRICE_GROUP = "00"
@@ -22,9 +22,23 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "application/json",
     "Origin": "https://www.uniqlo.com",
-    "Referer": f"https://www.uniqlo.com/my/en/products/{PRODUCT_ID}/",
+    "Referer": f"https://www.uniqlo.com/my/en/products/{PRODUCT_ID}/{PRICE_GROUP}",
     "x-fr-clientid": "uq.my.web-spa",
 }
+
+def extract_price(price_obj):
+    if not isinstance(price_obj, dict):
+        return None
+    # Uniqlo MY v5 wraps prices inside "guest" (and optionally "member")
+    tier = price_obj.get("guest") if isinstance(price_obj.get("guest"), dict) else price_obj
+    promo = tier.get("promo")
+    base = tier.get("base")
+    for candidate in (promo, base):
+        if isinstance(candidate, dict) and candidate.get("value") is not None:
+            return float(candidate["value"])
+        if isinstance(candidate, (int, float)):
+            return float(candidate)
+    return None
 
 def write_job_summary(lines):
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -38,44 +52,10 @@ def set_github_output(name, value):
         with open(output_path, "a", encoding="utf-8") as f:
             f.write(f"{name}<<EOF\n{value}\nEOF\n")
 
-def extract_price(price_obj, item):
-    if isinstance(price_obj, (int, float)):
-        return float(price_obj)
-    if isinstance(price_obj, dict):
-        for key in ("promo", "base", "price", "current", "member"):
-            val = price_obj.get(key)
-            if isinstance(val, (int, float)):
-                return float(val)
-            if isinstance(val, dict):
-                for subkey in ("value", "price", "amount"):
-                    if isinstance(val.get(subkey), (int, float)):
-                        return float(val[subkey])
-    for key in ("price", "promoPrice", "basePrice"):
-        val = item.get(key)
-        if isinstance(val, (int, float)):
-            return float(val)
-        if isinstance(val, dict) and isinstance(val.get("value"), (int, float)):
-            return float(val["value"])
-    return None
-
-def extract_stock(stock_obj, item):
-    if isinstance(stock_obj, str):
-        return stock_obj
-    if isinstance(stock_obj, dict):
-        for key in ("statusCode", "status", "stockStatus"):
-            if stock_obj.get(key):
-                return str(stock_obj[key])
-        if isinstance(stock_obj.get("quantity"), int):
-            return "IN_STOCK" if stock_obj["quantity"] > 0 else "OUT_OF_STOCK"
-    item_stock = item.get("stock", {})
-    if isinstance(item_stock, dict) and item_stock.get("statusCode"):
-        return str(item_stock["statusCode"])
-    return ""
-
 def check_variants():
     response = requests.get(API_URL, headers=HEADERS, timeout=15)
     if not response.ok:
-        print(f"API Error {response.status_code}: {response.text[:1000]}")
+        print(f"API Error {response.status_code}: {response.text[:500]}")
         response.raise_for_status()
 
     data = response.json()
@@ -93,30 +73,25 @@ def check_variants():
         size_info = item.get("size", {})
 
         color_code = str(color_info.get("displayCode", "")).strip()
-        color_name = color_info.get("name", "Unknown")
         size_code = str(size_info.get("displayCode", "")).strip()
-        size_name = size_info.get("name", TARGET_SIZE)
 
         if size_code != TARGET_SIZE:
             continue
         if TARGET_COLORS and color_code not in TARGET_COLORS:
             continue
 
-        stock_obj = stocks.get(l2_id, {}) if isinstance(stocks, dict) else {}
-        stock_status = extract_stock(stock_obj, item)
+        stock_obj = stocks.get(l2_id, {}) if isinstance(stocks, dict) else item.get("stock", {})
+        stock_status = stock_obj.get("statusCode", "")
+        qty = stock_obj.get("quantity", "?")
         in_stock = stock_status in ("IN_STOCK", "LOW_STOCK")
 
-        price_obj = prices.get(l2_id, {}) if isinstance(prices, dict) else {}
-        current_price = extract_price(price_obj, item)
+        price_obj = prices.get(l2_id, {}) if isinstance(prices, dict) else item.get("price", {})
+        current_price = extract_price(price_obj)
 
         price_str = f"{current_price:.2f}" if current_price is not None else "N/A"
         summary_lines.append(price_str)
 
-        print(f"Checked {color_code} {color_name} ({size_name} / {size_code}): RM{price_str} | {stock_status}")
-        if price_str == "N/A":
-            print("DEBUG price_obj:", json.dumps(price_obj))
-            print("DEBUG stock_obj:", json.dumps(stock_obj))
-            print("DEBUG item:", json.dumps(item))
+        print(f"Checked Color {color_code} (Size {size_code}): RM{price_str} | {stock_status} (qty: {qty})")
 
         if in_stock and current_price is not None and current_price <= MAX_PRICE:
             direct_url = (
@@ -124,13 +99,10 @@ def check_variants():
                 f"?colorDisplayCode={color_code}&sizeDisplayCode={size_code}"
             )
             matches.append(
-                f"- **{color_code} {color_name}** (Size {size_name}): **RM{price_str}** (`{stock_status}`) — [Buy Direct]({direct_url})"
+                f"- **Color {color_code}** (Size XS / `{size_code}`): **RM{price_str}** (`{stock_status}`, qty: {qty}) — [Buy Direct]({direct_url})"
             )
 
     if not summary_lines:
-        print("DEBUG — No items matched. Sample API keys:", list(result.keys()))
-        if l2s:
-            print("DEBUG — First l2 item:", json.dumps(l2s[0], indent=2))
         summary_lines.append("N/A")
 
     write_job_summary(summary_lines)
@@ -141,9 +113,8 @@ if __name__ == "__main__":
     if deals:
         deal_text = (
             f"### Uniqlo Price Drop Alert!\n\n"
-            f"The following variants for **{PRODUCT_ID}** (Size **XS**) are in stock at or below **RM{MAX_PRICE:.2f}**:\n\n"
+            f"The following variants for **{PRODUCT_ID}** (Size **XS / {TARGET_SIZE}**) are in stock at or below **RM{MAX_PRICE:.2f}**:\n\n"
             + "\n".join(deals)
-            + f"\n\n[View Main Product Page](https://www.uniqlo.com/my/en/products/{PRODUCT_ID}/)"
         )
         set_github_output("deal_found", "true")
         set_github_output("deal_title", f"Uniqlo Price Drop: {PRODUCT_ID} (XS) under RM{MAX_PRICE:.2f}")
