@@ -33,5 +33,5 @@ jobs:
             git push
           fi
 
-      - name: Check Uniqlo XS Price & Stock
-        run: python check_uniqlo.py
+      - name: Check XS Price & Stock
+        run: python check.py
