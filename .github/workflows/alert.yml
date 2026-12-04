@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write         # Keeps repo active with monthly heartbeat commit
-  issues: write           # Creates a GitHub Issue to trigger clean email alerts
+  contents: write         # Allows monthly heartbeat commit
+  issues: write           # Allows opening GitHub Issues for price drop alerts
 
 jobs:
   check-price:
@@ -32,21 +32,23 @@ jobs:
             git push
           fi
 
-      - name: Price Monitor
-        id: monitor
+      - name: Check Price & Stock
+        id: check
         run: python check.py
 
-      - name: Open Price Drop Alert Issue
-        if: steps.monitor.outputs.deal_found == 'true'
+      - name: Open GitHub Issue on Price Drop
+        if: steps.check.outputs.deal_found == 'true'
         uses: actions/github-script@v7
+        env:
+          DEAL_TITLE: ${{ steps.check.outputs.deal_title }}
+          DEAL_BODY: ${{ steps.check.outputs.deal_body }}
         with:
           script: |
+            const title = process.env.DEAL_TITLE || 'Price Drop Alert';
+            const body = process.env.DEAL_BODY || 'A matching variant dropped below your target price.';
             await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              title: process.env.ISSUE_TITLE,
-              body: process.env.ISSUE_BODY
+              title: title,
+              body: body
             });
-        env:
-          ISSUE_TITLE: ${{ steps.monitor.outputs.issue_title }}
-          ISSUE_BODY: ${{ steps.monitor.outputs.issue_body }}
