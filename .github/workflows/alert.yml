@@ -2,7 +2,7 @@ name: Email Alert
 
 on:
   schedule:
-    - cron: '0 2 * * *'   # Daily at 10:00 AM MYT
+        - cron: '17 3 * * *'   # Daily at 11:17 AM MYT (03:17 UTC)
   workflow_dispatch:
 
 permissions:
