@@ -6,7 +6,7 @@ import requests
 # CONFIGURATION — EDIT THESE VALUES
 # ==========================================
 PRODUCT_ID = "E470187-000"   # Paste any Uniqlo MY product code from the URL
-MAX_PRICE = 999.00           # Set your target price in RM (change back to e.g. 79.90 after testing)
+MAX_PRICE = 70.00           # Set your target price in RM (change back to e.g. 79.90 after testing)
 TARGET_SIZE = "002"          # "002" = XS, "003" = S, "004" = M, "005" = L
 TARGET_COLORS = None         # None = check ALL colors automatically
 PRICE_GROUP = "00"
